@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Holiday Card · 3D 贺卡预览</title>
+<link rel="preload" href="assets/card-color.jpg" as="image">
+<link rel="preload" href="assets/card-normal.jpg" as="image">
+<link rel="preload" href="assets/card-metal.png" as="image">
+<link rel="preload" href="assets/card-rough.png" as="image">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@400;600&family=Noto+Sans+SC:wght@300;400;500&display=swap">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --cream:#f4efe6;
+    --cream-2:#e8e0d2;
+    --ink:#1b1b1f;
+    --ink-soft:#6b675f;
+    --blue:#1a34c8;
+    --line:rgba(27,27,31,.12);
+  }
+  html,body{height:100%;overflow:hidden}
+  body{
+    background:
+      radial-gradient(120% 90% at 50% 8%, #fffdf8 0%, var(--cream) 42%, var(--cream-2) 100%);
+    color:var(--ink);
+    font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .tex-src{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none}
+
+  #stage{position:fixed;inset:0;z-index:1}
+  #stage canvas{display:block;touch-action:none;cursor:grab}
+  #stage canvas.dragging{cursor:grabbing}
+
+  .halo{
+    position:fixed;z-index:0;border-radius:50%;filter:blur(70px);pointer-events:none;
+  }
+  .halo.a{width:46vmin;height:46vmin;left:52%;top:38%;transform:translate(-10%,-30%);
+    background:radial-gradient(circle,rgba(26,52,200,.16),rgba(26,52,200,0) 70%)}
+  .halo.b{width:40vmin;height:40vmin;left:26%;top:52%;
+    background:radial-gradient(circle,rgba(214,58,32,.13),rgba(214,58,32,0) 70%)}
+
+  header{
+    position:fixed;z-index:3;left:0;right:0;top:0;
+    display:flex;align-items:flex-start;justify-content:space-between;
+    padding:clamp(20px,4vw,46px) clamp(20px,4.5vw,56px);
+    pointer-events:none;
+  }
+  .brand{display:flex;flex-direction:column;gap:10px}
+  .brand .eyebrow{
+    font-size:11px;letter-spacing:.34em;text-transform:uppercase;
+    color:var(--ink-soft);
+  }
+  .brand h1{
+    font-family:"Noto Serif SC","Songti SC",Georgia,serif;
+    font-weight:600;font-size:clamp(24px,3.4vw,40px);letter-spacing:.02em;line-height:1.1;
+  }
+  .brand .sub{font-size:12.5px;color:var(--ink-soft);letter-spacing:.06em}
+  .badge{
+    font-size:11px;letter-spacing:.14em;color:var(--ink-soft);
+    border:1px solid var(--line);border-radius:999px;
+    padding:7px 14px;background:rgba(255,255,255,.55);backdrop-filter:blur(8px);
+    white-space:nowrap;
+  }
+
+  .spec{
+    position:fixed;z-index:3;right:clamp(20px,4.5vw,56px);top:50%;transform:translateY(-50%);
+    display:flex;flex-direction:column;gap:16px;width:168px;
+    font-size:12px;
+  }
+  .spec .row{display:flex;flex-direction:column;gap:3px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+  .spec .row:last-child{border-bottom:0;padding-bottom:0}
+  .spec .k{color:var(--ink-soft);letter-spacing:.12em;font-size:10.5px;text-transform:uppercase}
+  .spec .v{font-size:13px;letter-spacing:.02em}
+
+  .controls{
+    position:fixed;z-index:4;left:50%;bottom:clamp(20px,4vh,38px);transform:translateX(-50%);
+    display:flex;gap:8px;padding:8px;border-radius:999px;
+    background:rgba(255,255,255,.62);border:1px solid rgba(255,255,255,.9);
+    box-shadow:0 12px 34px rgba(60,50,35,.13);backdrop-filter:blur(14px);
+  }
+  .controls button{
+    font:inherit;font-size:12.5px;letter-spacing:.06em;color:var(--ink);
+    background:transparent;border:0;border-radius:999px;padding:10px 18px;cursor:pointer;
+    transition:background .25s ease,color .25s ease;white-space:nowrap;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .controls button:hover{background:rgba(27,27,31,.07)}
+  .controls button[aria-pressed="true"]{background:var(--ink);color:#f7f3ea}
+
+  .hint{
+    position:fixed;z-index:3;left:50%;bottom:calc(clamp(20px,4vh,38px) + 62px);
+    transform:translateX(-50%);font-size:11.5px;letter-spacing:.16em;color:var(--ink-soft);
+    white-space:nowrap;pointer-events:none;transition:opacity .6s ease;
+  }
+  .hint.fade{opacity:0}
+
+  #loader{
+    position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;gap:18px;
+    align-items:center;justify-content:center;background:var(--cream);
+    transition:opacity .7s ease;font-size:11.5px;letter-spacing:.28em;color:var(--ink-soft);
+    text-transform:uppercase;
+  }
+  #loader.done{opacity:0;pointer-events:none}
+  .bar{width:132px;height:2px;background:rgba(27,27,31,.12);overflow:hidden;border-radius:2px}
+  .bar i{display:block;height:100%;width:0%;background:var(--ink);transition:width .3s ease}
+
+  @media (max-width:820px){
+    .spec{display:none}
+    .badge{display:none}
+    header{padding:22px 20px}
+    .brand .sub{font-size:11.5px}
+    .controls button{padding:9px 14px;font-size:11.5px}
+    .hint{font-size:10.5px;letter-spacing:.1em}
+  }
+</style>
+</head>
+<body>
+
+<div class="halo a"></div>
+<div class="halo b"></div>
+<div id="stage"></div>
+
+<header>
+  <div class="brand">
+    <div class="eyebrow">Model / OBJ · PBR</div>
+    <h1>Holiday Card</h1>
+    <div class="sub">圣诞贺卡三维预览 · 拖拽旋转，滚轮缩放</div>
+  </div>
+  <div class="badge">2026 · SEASON'S GREETING</div>
+</header>
+
+<div class="spec">
+  <div class="row"><span class="k">尺寸</span><span class="v">274 × 200 × 24.5 mm</span></div>
+  <div class="row"><span class="k">材质</span><span class="v">涂布卡纸 · 局部烫印</span></div>
+  <div class="row"><span class="k">贴图</span><span class="v">Color / Normal / Metal / Rough</span></div>
+  <div class="row"><span class="k">网格</span><span class="v" id="meshSpec">—</span></div>
+</div>
+
+<div class="hint" id="hint">DRAG TO ROTATE · SCROLL TO ZOOM</div>
+
+<div class="controls">
+  <button id="btnAuto" aria-pressed="true">自动旋转</button>
+  <button id="btnReset">正面视角</button>
+  <button id="btnBack">背面视角</button>
+</div>
+
+<div id="loader">
+  <span>Loading 3D Card</span>
+  <div class="bar"><i id="barFill"></i></div>
+</div>
+
+<!-- 贴图预载：同时作为 WebGL 贴图来源 -->
+<img class="tex-src" id="imgColor" alt="" src="assets/card-color.jpg">
+<img class="tex-src" id="imgNormal" alt="" src="assets/card-normal.jpg">
+<img class="tex-src" id="imgMetal" alt="" src="assets/card-metal.png">
+<img class="tex-src" id="imgRough" alt="" src="assets/card-rough.png">
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://fastly.jsdelivr.net/npm/three@0.161.0/build/three.module.js",
+    "three/addons/": "https://fastly.jsdelivr.net/npm/three@0.161.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+/* ===== 模型几何（原 OBJ 内联，避免额外请求） ===== */
+const OBJ_TEXT = `# Apple ModelIO OBJ File: Holiday_Card
+mtllib Holiday_Card.mtl
+g submesh
+v 0.136066 -0.1 0.0235231
+v 0.135935 -0.1 0.0242617
+v 0.000500033 -0.1 0.000375013
+v 0.00100003 -0.1 -0.000374987
+v 0.00050003 -0.1 -0.000374987
+v 2.66214e-08 -0.1 -0.000374987
+v 3.85423e-08 0.1 -0.000375013
+v 0.000500036 0.1 -0.000375013
+v -0.135065 -0.1 0.0235231
+v -0.134935 -0.1 0.0242617
+v 0.00100003 0.1 -0.000375013
+v 0.000500033 0.1 0.000374987
+v 0.136066 0.1 0.0235231
+v 0.135935 0.1 0.0242617
+v -0.13561 -0.0998901 0.0236191
+v -0.136072 -0.0995769 0.0237005
+v -0.13638 -0.0991082 0.0237549
+v -0.136488 -0.0985553 0.023774
+v -0.136488 0.0985553 0.0237739
+v -0.13638 0.0991082 0.0237548
+v -0.136072 0.0995769 0.0237004
+v -0.13561 0.0998901 0.0236191
+v -0.135065 0.1 0.0235231
+v -0.136358 0.0985553 0.0245125
+v -0.136358 -0.0985553 0.0245126
+v -0.13625 -0.0991082 0.0244935
+v -0.135941 -0.0995769 0.0244391
+v -0.13548 -0.0998901 0.0243577
+v -0.134935 0.1 0.0242617
+v -0.13548 0.0998901 0.0243577
+v -0.135941 0.0995769 0.0244391
+v -0.13625 0.0991082 0.0244934
+v 0.137488 0.0985553 0.0237739
+v 0.137358 0.0985553 0.0245125
+v 0.137358 -0.0985553 0.0245126
+v 0.137488 -0.0985553 0.023774
+v 0.13661 -0.0998901 0.0236191
+v 0.13648 -0.0998901 0.0243577
+v 0.137072 -0.0995769 0.0237005
+v 0.136941 -0.0995769 0.0244391
+v 0.13725 -0.0991082 0.0244935
+v 0.13738 -0.0991082 0.0237549
+v 0.13738 0.0991082 0.0237548
+v 0.13725 0.0991082 0.0244934
+v 0.137072 0.0995769 0.0237004
+v 0.136941 0.0995769 0.0244391
+v 0.13648 0.0998901 0.0243577
+v 0.13661 0.0998901 0.0236191
+vn 0.0965104 -0.995186 0.0170209
+vn 0.0965298 -0.995184 0.0170243
+vn 0 -1 1.56962e-07
+vn 0 0 -1
+vn -0.0874473 2.69807e-09 -0.996169
+vn -0.0965104 -0.995186 0.0170193
+vn -0.0965298 -0.995184 0.0170227
+vn 0 1 0
+vn 0.0965104 0.995186 0.0170193
+vn 0.0965298 0.995184 0.0170227
+vn -0.174225 5.37547e-09 -0.984706
+vn 0.173689 -1.56027e-09 0.984801
+vn -0.0965298 0.995184 0.0170227
+vn -0.0965104 0.995186 0.0170193
+vn -0.980063 -0.0980153 0.172827
+vn -0.980063 0.0980156 0.172829
+vn 0.980063 0.0980153 0.172827
+vn 0.980063 -0.0980156 0.172829
+vn -0.909843 0.38268 0.160445
+vn -0.909843 0.382678 0.160445
+vn -0.696359 0.70711 0.122803
+vn -0.696357 0.707112 0.122802
+vn -0.376857 0.923884 0.0664616
+vn -0.376864 0.923881 0.0664628
+vn -0.909843 -0.382678 0.160444
+vn -0.909843 -0.38268 0.160444
+vn -0.696359 -0.70711 0.122803
+vn -0.696357 -0.707112 0.122802
+vn -0.376857 -0.923884 0.0664616
+vn -0.376864 -0.923881 0.0664628
+vn 0.376864 -0.923881 0.0664642
+vn 0.376857 -0.923884 0.066463
+vn 0.696359 -0.70711 0.122803
+vn 0.696357 -0.707112 0.122802
+vn 0.909843 -0.38268 0.160445
+vn 0.909843 -0.382678 0.160445
+vn 0.909843 0.382678 0.160444
+vn 0.909843 0.38268 0.160444
+vn 0.696359 0.70711 0.122803
+vn 0.696357 0.707112 0.122802
+vn 0.376857 0.923884 0.0664616
+vn 0.376864 0.923881 0.0664628
+vn 0.174225 4.19959e-11 -0.984706
+vn 0.0874473 2.10787e-11 -0.996169
+vn -0.173689 0 0.984801
+vt 0.833813 0.488017
+vt 0.833813 0.494839
+vt 0.508817 0.494839
+vt 0.50984 0.487921
+vt 0.491336 0.480452
+vt 0.490154 0.480452
+vt 0.490154 0.00792941
+vt 0.491336 0.00792941
+vt 0.166185 0.488015
+vt 0.490159 0.487921
+vt 0.491181 0.494839
+vt 0.166185 0.494837
+vt 0.509681 0.992071
+vt 0.508658 0.985152
+vt 0.833655 0.991971
+vt 0.833655 0.985149
+vt 0.16618 0.480452
+vt 0.164874 0.480192
+vt 0.163767 0.479453
+vt 0.163027 0.478345
+vt 0.162767 0.477039
+vt 0.162767 0.0113428
+vt 0.163027 0.0100366
+vt 0.163767 0.00892922
+vt 0.164874 0.00818929
+vt 0.16618 0.00792947
+vt 0.162767 0.971939
+vt 0.162767 0.506243
+vt 0.163027 0.504936
+vt 0.163767 0.503829
+vt 0.164874 0.503089
+vt 0.16618 0.502829
+vt 0.491177 0.502829
+vt 0.491177 0.975352
+vt 0.16618 0.975352
+vt 0.164874 0.975092
+vt 0.163767 0.974353
+vt 0.163027 0.973245
+vt 0.166026 0.985149
+vt 0.491022 0.985149
+vt 0.166026 0.991971
+vt 0.49 0.992067
+vt 0.491336 0.488024
+vt 0.84703 0.010593
+vt 0.853852 0.0105931
+vt 0.85385 0.476289
+vt 0.847028 0.476289
+vt 0.15297 0.476289
+vt 0.146148 0.476289
+vt 0.146148 0.0105931
+vt 0.15297 0.0105931
+vt 0.85385 0.477621
+vt 0.847028 0.477621
+vt 0.847028 0.478953
+vt 0.85385 0.478953
+vt 0.163363 0.991971
+vt 0.163363 0.985149
+vt 0.164694 0.985149
+vt 0.164694 0.991971
+vt 0.84703 0.00926122
+vt 0.853852 0.00926125
+vt 0.84703 0.00792944
+vt 0.853852 0.00792944
+vt 0.163521 0.494837
+vt 0.163521 0.488015
+vt 0.164853 0.494837
+vt 0.164853 0.488015
+vt 0.835145 0.488017
+vt 0.835145 0.494839
+vt 0.836477 0.488017
+vt 0.836477 0.494839
+vt 0.146148 0.00792944
+vt 0.15297 0.00792944
+vt 0.146148 0.00926125
+vt 0.15297 0.00926125
+vt 0.15297 0.477621
+vt 0.146148 0.477621
+vt 0.15297 0.478953
+vt 0.146148 0.478953
+vt 0.836318 0.985149
+vt 0.836318 0.991971
+vt 0.834986 0.985149
+vt 0.834986 0.991971
+vt 0.833818 0.480452
+vt 0.509844 0.480452
+vt 0.509844 0.00792941
+vt 0.833818 0.00792944
+vt 0.835124 0.00818929
+vt 0.836232 0.00892922
+vt 0.836972 0.0100366
+vt 0.837232 0.0113427
+vt 0.837232 0.477039
+vt 0.836972 0.478345
+vt 0.836232 0.479453
+vt 0.835124 0.480192
+vt 0.508504 0.975352
+vt 0.508504 0.502829
+vt 0.8335 0.502829
+vt 0.834807 0.503089
+vt 0.835914 0.503829
+vt 0.836654 0.504937
+vt 0.836914 0.506243
+vt 0.836914 0.971939
+vt 0.836654 0.973245
+vt 0.835914 0.974353
+vt 0.834807 0.975092
+vt 0.8335 0.975352
+vt 0.491177 0.991964
+vt 0.508663 0.480452
+vt 0.508663 0.00792941
+vt 0.508663 0.488024
+vt 0.508504 0.991968
+usemtl Card
+f 1/1/1 2/2/2 3/3/3
+f 1/1/1 3/3/3 4/4/3
+f 5/5/4 6/6/5 7/7/5
+f 5/5/4 7/7/5 8/8/4
+f 9/9/6 6/10/3 3/11/3
+f 9/9/6 3/11/3 10/12/7
+f 11/13/8 12/14/8 13/15/9
+f 12/14/8 14/16/10 13/15/9
+f 6/6/5 9/17/11 15/18/11
+f 6/6/5 15/18/11 16/19/11
+f 6/6/5 16/19/11 17/20/11
+f 6/6/5 17/20/11 18/21/11
+f 6/6/5 18/21/11 19/22/11
+f 6/6/5 19/22/11 20/23/11
+f 6/6/5 20/23/11 21/24/11
+f 6/6/5 21/24/11 22/25/11
+f 6/6/5 22/25/11 23/26/11
+f 6/6/5 23/26/11 7/7/5
+f 24/27/12 25/28/12 26/29/12
+f 24/27/12 26/29/12 27/30/12
+f 24/27/12 27/30/12 28/31/12
+f 24/27/12 28/31/12 10/32/12
+f 24/27/12 10/32/12 3/33/12
+f 24/27/12 3/33/12 12/34/12
+f 24/27/12 12/34/12 29/35/12
+f 24/27/12 29/35/12 30/36/12
+f 24/27/12 30/36/12 31/37/12
+f 24/27/12 31/37/12 32/38/12
+f 29/39/13 12/40/8 23/41/14
+f 12/40/8 7/42/8 23/41/14
+f 6/10/3 5/43/3 3/11/3
+f 18/44/15 25/45/15 24/46/16
+f 18/44/15 24/46/16 19/47/16
+f 33/48/17 34/49/17 35/50/18
+f 33/48/17 35/50/18 36/51/18
+f 19/47/16 24/46/16 32/52/19
+f 19/47/16 32/52/19 20/53/20
+f 20/53/20 32/52/19 21/54/21
+f 32/52/19 31/55/22 21/54/21
+f 21/56/21 31/57/22 30/58/23
+f 21/56/21 30/58/23 22/59/24
+f 22/59/24 30/58/23 29/39/13
+f 22/59/24 29/39/13 23/41/14
+f 25/45/15 18/44/15 17/60/25
+f 25/45/15 17/60/25 26/61/26
+f 26/61/26 17/60/25 16/62/27
+f 26/61/26 16/62/27 27/63/28
+f 27/64/28 16/65/27 28/66/29
+f 16/65/27 15/67/30 28/66/29
+f 28/66/29 15/67/30 10/12/7
+f 15/67/30 9/9/6 10/12/7
+f 2/2/2 1/1/1 37/68/31
+f 2/2/2 37/68/31 38/69/32
+f 38/69/32 37/68/31 39/70/33
+f 38/69/32 39/70/33 40/71/34
+f 40/72/34 39/73/33 41/74/35
+f 39/73/33 42/75/36 41/74/35
+f 41/74/35 42/75/36 36/51/18
+f 41/74/35 36/51/18 35/50/18
+f 34/49/17 33/48/17 43/76/37
+f 34/49/17 43/76/37 44/77/38
+f 44/77/38 43/76/37 45/78/39
+f 44/77/38 45/78/39 46/79/40
+f 46/80/40 45/81/39 47/82/41
+f 45/81/39 48/83/42 47/82/41
+f 47/82/41 48/83/42 14/16/10
+f 48/83/42 13/15/9 14/16/10
+f 1/84/43 4/85/44 11/86/44
+f 1/84/43 11/86/44 13/87/43
+f 1/84/43 13/87/43 48/88/43
+f 1/84/43 48/88/43 45/89/43
+f 1/84/43 45/89/43 43/90/43
+f 1/84/43 43/90/43 33/91/43
+f 1/84/43 33/91/43 36/92/43
+f 1/84/43 36/92/43 42/93/43
+f 1/84/43 42/93/43 39/94/43
+f 1/84/43 39/94/43 37/95/43
+f 12/96/45 3/97/45 2/98/45
+f 12/96/45 2/98/45 38/99/45
+f 12/96/45 38/99/45 40/100/45
+f 12/96/45 40/100/45 41/101/45
+f 12/96/45 41/101/45 35/102/45
+f 12/96/45 35/102/45 34/103/45
+f 12/96/45 34/103/45 44/104/45
+f 12/96/45 44/104/45 46/105/45
+f 12/96/45 46/105/45 47/106/45
+f 12/96/45 47/106/45 14/107/45
+f 7/42/8 12/40/8 8/108/8
+f 4/85/44 5/109/4 8/110/4
+f 4/85/44 8/110/4 11/86/44
+f 4/4/3 3/3/3 5/111/3
+f 11/13/8 8/112/8 12/14/8
+s off
+`;
+
+/* ===== 渲染器 ===== */
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true, powerPreference:'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(32, window.innerWidth/window.innerHeight, 0.01, 20);
+camera.position.set(0, 0, 0.62);
+
+/* 环境反射，让金属/清漆质感成立 */
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+/* 灯光：主光 + 轮廓光 + 补光 */
+const key = new THREE.DirectionalLight(0xfff4e2, 2.1); key.position.set(-0.6, 0.9, 1.1); scene.add(key);
+const rim = new THREE.DirectionalLight(0xbfd0ff, 1.5); rim.position.set(0.9, 0.3, -0.9); scene.add(rim);
+const fill = new THREE.DirectionalLight(0xffffff, 0.7); fill.position.set(0.4, -0.8, 0.7); scene.add(fill);
+scene.add(new THREE.AmbientLight(0xffffff, 0.35));
+
+/* ===== 贴图 ===== */
+const TEX_URL = {
+  color:  'assets/card-color.jpg',
+  normal: 'assets/card-normal.jpg',
+  metal:  'assets/card-metal.png',
+  rough:  'assets/card-rough.png'
+};
+const texLoader = new THREE.TextureLoader();
+const tex = { color:null, normal:null, metal:null, rough:null };
+const maxAniso = renderer.capabilities.getMaxAnisotropy();
+
+function loadTex(url, key, srgb, next){
+  texLoader.load(url, t => {
+    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    t.anisotropy = maxAniso;
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    t.needsUpdate = true;
+    tex[key] = t;
+    next();
+  }, undefined, () => next());
+}
+
+/* ===== 载入进度 ===== */
+const barFill = document.getElementById('barFill');
+const loader = document.getElementById('loader');
+let loaded = 0;
+const TOTAL = 4;
+function tick(){
+  loaded++;
+  barFill.style.width = (loaded / TOTAL * 100) + '%';
+  if (loaded === TOTAL) requestAnimationFrame(build);
+}
+loadTex(TEX_URL.color,  'color',  true,  tick);
+loadTex(TEX_URL.normal, 'normal', false, tick);
+loadTex(TEX_URL.metal,  'metal',  false, tick);
+loadTex(TEX_URL.rough,  'rough',  false, tick);
+
+/* ===== 组装卡片 ===== */
+let card = null, cardGroup = null, meshCount = 0, triCount = 0;
+
+function build(){
+  const mat = new THREE.MeshStandardMaterial({
+    map: tex.color || null,
+    normalMap: tex.normal || null,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    metalnessMap: tex.metal || null,
+    metalness: 1.0,
+    roughnessMap: tex.rough || null,
+    roughness: 1.0,
+    envMapIntensity: 1.0,
+    side: THREE.FrontSide
+  });
+
+  const obj = new OBJLoader().parse(OBJ_TEXT);
+  card = new THREE.Group();
+  obj.traverse(o => {
+    if (o.isMesh){
+      o.material = mat;
+      meshCount++;
+      const g = o.geometry;
+      triCount += (g.index ? g.index.count : g.attributes.position.count) / 3;
+      card.add(o);
+    }
+  });
+
+  /* 居中并把最大边归一化，相机取景不受原始单位影响 */
+  const box = new THREE.Box3().setFromObject(card);
+  const size = new THREE.Vector3(); box.getSize(size);
+  const center = new THREE.Vector3(); box.getCenter(center);
+  card.position.sub(center);
+  const maxSide = Math.max(size.x, size.y);
+  const s = 0.34 / maxSide;
+  card.scale.setScalar(s);
+
+  cardGroup = new THREE.Group();
+  cardGroup.add(card);
+  scene.add(cardGroup);
+
+  document.getElementById('meshSpec').textContent =
+    meshCount + ' mesh · ' + Math.round(triCount) + ' tris';
+
+  fitCamera();
+  loader.classList.add('done');
+  setTimeout(() => loader.remove(), 800);
+}
+
+/* 让卡片在视口里留白合适（竖屏/横屏都能自适应） */
+function fitCamera(){
+  const cardW = 0.34, cardH = 0.248;      // 归一化后的卡片尺寸
+  const narrow = window.innerWidth < 820;
+  const reqW = cardW * (narrow ? 1.5 : 1.28);   // 旋转时的横向余量
+  const reqH = cardH * (narrow ? 1.9 : 1.75);
+  const vTan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const dV = (reqH / 2) / vTan;
+  const dH = (reqW / 2) / (vTan * camera.aspect);
+  baseDist = Math.max(dV, dH) * 1.08;
+  camera.position.z = baseDist * state.zoom;
+}
+
+/* ===== 交互：拖拽旋转 + 滚轮缩放 ===== */
+const state = {
+  rotY: -0.5, rotX: 0.12,
+  velY: 0, velX: 0,
+  auto: true,
+  dragging: false,
+  lastX: 0, lastY: 0, lastT: 0,
+  zoom: 1
+};
+let baseDist = 0.62;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+const cv = renderer.domElement;
+
+cv.addEventListener('pointerdown', e => {
+  state.dragging = true;
+  state.lastX = e.clientX; state.lastY = e.clientY; state.lastT = performance.now();
+  state.velY = 0; state.velX = 0;
+  cv.classList.add('dragging');
+  cv.setPointerCapture(e.pointerId);
+  setHintFade();
+});
+
+cv.addEventListener('pointermove', e => {
+  if (!state.dragging) return;
+  const dx = e.clientX - state.lastX;
+  const dy = e.clientY - state.lastY;
+  state.lastX = e.clientX; state.lastY = e.clientY;
+  state.rotY += dx * 0.006;
+  state.rotX = clamp(state.rotX + dy * 0.004, -0.85, 0.85);
+  const now = performance.now();
+  const dt = Math.max(16, now - state.lastT); state.lastT = now;
+  state.velY = dx * 0.006 * (16 / dt);
+  state.velX = dy * 0.004 * (16 / dt);
+});
+
+function endDrag(e){
+  if (!state.dragging) return;
+  state.dragging = false;
+  cv.classList.remove('dragging');
+  try { cv.releasePointerCapture(e.pointerId); } catch(_){}
+}
+cv.addEventListener('pointerup', endDrag);
+cv.addEventListener('pointercancel', endDrag);
+
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  state.zoom = clamp(state.zoom + e.deltaY * 0.0012, 0.72, 1.7);
+  setHintFade();
+}, { passive:false });
+
+/* 双指缩放 */
+let pinchStart = null;
+cv.addEventListener('touchstart', e => {
+  if (e.touches.length === 2){
+    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    pinchStart = { d, z: state.zoom };
+  }
+}, { passive:true });
+cv.addEventListener('touchmove', e => {
+  if (e.touches.length === 2 && pinchStart){
+    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    state.zoom = clamp(pinchStart.z * (pinchStart.d / Math.max(1, d)), 0.72, 1.7);
+  }
+}, { passive:true });
+cv.addEventListener('touchend', () => { pinchStart = null; }, { passive:true });
+
+/* ===== 按钮 ===== */
+const btnAuto = document.getElementById('btnAuto');
+btnAuto.addEventListener('click', () => {
+  state.auto = !state.auto;
+  btnAuto.setAttribute('aria-pressed', String(state.auto));
+});
+let target = null;
+document.getElementById('btnReset').addEventListener('click', () => { target = { y: -0.5, x: 0.12, z: 1 }; });
+document.getElementById('btnBack').addEventListener('click', () => { target = { y: Math.PI - 0.5 , x: 0.12, z: 1 }; });
+
+const hintEl = document.getElementById('hint');
+let hintFaded = false;
+function setHintFade(){
+  if (hintFaded) return;
+  hintFaded = true;
+  setTimeout(() => hintEl.classList.add('fade'), 1200);
+}
+
+/* ===== 渲染循环 ===== */
+const clock = new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  if (target){
+    state.rotY += (target.y - state.rotY) * 0.12;
+    state.rotX += (target.x - state.rotX) * 0.12;
+    state.zoom += (target.z - state.zoom) * 0.12;
+    if (Math.abs(target.y - state.rotY) < 0.002){ target = null; }
+  }
+
+  if (!state.dragging){
+    // 惯性
+    state.rotY += state.velY;
+    state.rotX = clamp(state.rotX + state.velX, -0.85, 0.85);
+    state.velY *= 0.94;
+    state.velX *= 0.9;
+    // 自动旋转
+    if (state.auto && Math.abs(state.velY) < 0.0012) state.rotY += dt * 0.18;
+  }
+
+  if (cardGroup){
+    cardGroup.rotation.y = state.rotY;
+    cardGroup.rotation.x = state.rotX;
+    // 轻微上下浮动，像悬在空中
+    cardGroup.position.y = Math.sin(clock.elapsedTime * 0.7) * 0.006;
+  }
+
+  camera.position.z += ((baseDist * state.zoom) - camera.position.z) * 0.1;
+  camera.lookAt(0, 0, 0);
+
+  renderer.render(scene, camera);
+}
+animate();
+
+/* ===== 尺寸自适应 ===== */
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  if (card) fitCamera();
+});
+</script>
+</body>
+</html>
