@@ -1,24 +1,22 @@
-# Holiday Card · 3D 贺卡预览
+# Holiday Card
 
-圣诞贺卡的 WebGL 交互预览：OBJ 网格 + 全套 PBR 贴图（Color / Normal / Metalness / Roughness），基于 three.js。
+圣诞 3D 贺卡（OpenGL/three.js 渲染 hand-painted 明信片）。
 
-- 拖拽旋转（带惯性）、滚轮 / 双指缩放、松手自动旋转
-- 「正面视角 / 背面视角」一键切换
-- 桌面与手机竖屏自适应
+- 在线预览（doubao）：https://4m3mvnergjhbu.doubao.link/app/app_17mm7csw9pf
+- 本站：https://qunidebaga.github.io/holiday-card/
 
-## 本地预览
+个性化：在链接后加参数 `?to=名字&msg=祝福语&sign=署名`。
 
-```bash
-python -m http.server 8080
-# 打开 http://localhost:8080/
-```
+## 发布
 
-## 部署
+`.github/workflows/deploy.yml` 每次 push 到 main 会：
 
-推送到 `main` 后，`.github/workflows/deploy.yml` 会自动发布到 GitHub Pages。
-首次运行时 CI 会从已发布版本抓取 4 张贴图并提交回仓库（`site/assets/`），之后仓库自带全部资源，不再依赖外部链接。
+1. 从 doubao 线上版本抓取 `index.html` 与 5 张素材（`card-color.jpg` / `card-normal.jpg` / `card-metal.png` / `card-rough.png` / `stamp.jpg`）到 `site/`；
+2. 有新文件就提交回仓库；
+3. 用 GitHub Pages 发布 `site/`。
 
-## 资源说明
+如果 workflow 在 `configure-pages` 失败，说明仓库还没开启 Pages：Settings → Pages → Source 选 **GitHub Actions**。
 
-- 贴图已从 4096² 压缩到 2048²（颜色 / 法线）与 1024²（金属度 / 粗糙度），总体积约 0.95 MB
-- 模型为单 mesh、92 三角面，尺寸 274 × 200 × 24.5 mm
+## 素材
+
+原始模型 `Holiday_Card.obj`（92 面）+ 4K PBR 贴图，已压到 2048/1024 供网页加载。
