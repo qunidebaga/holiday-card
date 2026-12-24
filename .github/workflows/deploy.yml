@@ -20,19 +20,43 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Prepare site (mirror the gift card)
+      - name: Mirror the card page and its assets
         run: |
           set -euo pipefail
           mkdir -p site/assets
           BASE="https://4m3mvnergjhbu.doubao.link/app/app_17mm7csw9pf"
-          CORS="-H Accept:*/*"
-          curl -fsSL $CORS "$BASE/index.html" -o site/index.html
+          curl -fsSL -H 'Accept: */*' "$BASE/index.html" -o site/index.html
           for f in card-color.jpg card-normal.jpg card-metal.png card-rough.png stamp.jpg; do
             if [ ! -f "site/assets/$f" ]; then
-              curl -fsSL $CORS "$BASE/assets/$f" -o "site/assets/$f"
+              curl -fsSL -H 'Accept: */*' "$BASE/assets/$f" -o "site/assets/$f"
             fi
           done
           ls -lh site site/assets
+
+      - name: Strip platform wrapper (watermark badge + base tag)
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import re, io
+          p = 'site/index.html'
+          s = io.open(p, encoding='utf-8').read()
+          pat = re.compile(r'<script\b[^>]*>.*?</script>', re.S)
+          removed = 0
+          for b in pat.findall(s):
+              h = b[:140]
+              if 'type="importmap"' in h or 'type="module"' in h or '兜底' in b:
+                  continue
+              s = s.replace(b, '')
+              removed += 1
+          # injected <base href="/app/app_xxx/"> breaks every relative asset (blank card)
+          s = re.sub(r'<base\b[^>]*>', '', s, flags=re.I)
+          s = re.sub(r'<link\b[^>]*(doubao\.link|feishu|bytednsdoc\.com|ibytedapm)[^>]*>', '', s, flags=re.I)
+          s = re.sub(r'<meta\b[^>]*og:[^>]*>', '', s, flags=re.I)
+          s = s.replace(' data-inspector-id="', ' data-x="')
+          io.open(p, 'w', encoding='utf-8').write(s)
+          print('sanitized: removed', removed, 'scripts, size', len(s))
+          assert 'doubao.link' not in s and '<base' not in s
+          PY
 
       - name: Snapshot into repo
         run: |
@@ -41,13 +65,11 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add site
-            git commit -m "chore: snapshot card site + assets"
+            git commit -m "chore: refresh card site (badge stripped)"
             git push
           fi
 
       - uses: actions/configure-pages@v5
-        with:
-          enablement: true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
