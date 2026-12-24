@@ -20,27 +20,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Prepare site
+      - name: Prepare site (mirror the gift card)
         run: |
           set -euo pipefail
           mkdir -p site/assets
-          cp index.html site/index.html
-          if [ ! -f site/assets/card-color.jpg ]; then
-            BASE="https://4m3mvnergjhbu.doubao.link/app/app_17mm9kt1ee6"
-            for f in card-color.jpg card-normal.jpg card-metal.png card-rough.png; do
-              curl -fsSL "$BASE/assets/$f" -o "site/assets/$f"
-            done
-          fi
+          BASE="https://4m3mvnergjhbu.doubao.link/app/app_17mm7csw9pf"
+          CORS="-H Accept:*/*"
+          curl -fsSL $CORS "$BASE/index.html" -o site/index.html
+          for f in card-color.jpg card-normal.jpg card-metal.png card-rough.png stamp.jpg; do
+            if [ ! -f "site/assets/$f" ]; then
+              curl -fsSL $CORS "$BASE/assets/$f" -o "site/assets/$f"
+            fi
+          done
           ls -lh site site/assets
 
-      - name: Snapshot textures into repo
+      - name: Snapshot into repo
         run: |
           set -euo pipefail
-          if [ -n "$(git status --porcelain site/assets)" ]; then
+          if [ -n "$(git status --porcelain site)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add site/assets
-            git commit -m "chore: snapshot card textures"
+            git add site
+            git commit -m "chore: snapshot card site + assets"
             git push
           fi
 
